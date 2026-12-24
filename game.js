@@ -126,26 +126,29 @@ const OK = '<div class="row"><button class="btn gold" data-m="close">Aišku!</bu
 function panel(h) { $('.sheet').innerHTML = h; $('#panel').hidden = false; }
 function menu() {
  const on = G && !$('#title').classList.contains('on') && !$('#end').classList.contains('on');
- panel(`<h2>Meniu</h2>${on ? `<p>Suklydo pirštas, ne galva? Pataisykite svorį:</p><div class="adj">${G.players.map((p, i) => `<span>${esc(p.name)}</span><button data-adj="${i},-1" aria-label="Atimti">−</button><span class="money" id="adj${i}">${wt(p.score)}</span><button data-adj="${i},1" aria-label="Pridėti">+</button>`).join('')}</div>` : ''}<div class="row"><button class="btn gold" data-m="close">Grįžti</button><button class="btn" data-m="rules">Kaip žaisti</button><button class="btn" data-m="mute">${Snd.muted ? 'Įjungti garsą' : 'Išjungti garsą'}</button>${on ? '<button class="btn" data-m="end">Baigti žaidimą</button><button class="btn" data-m="title">Į pradžią</button>' : ''}</div>`);
+ panel(`<h2>Meniu</h2>${on ? `<p>Suklydo pirštas, ne galva? Pataisykite svorį:</p><div class="adj">${G.players.map((p, i) => `<span>${esc(p.name)}</span><button data-adj="${i},-1" aria-label="Atimti">−</button><span class="money" id="adj${i}">${wt(p.score)}</span><button data-adj="${i},1" aria-label="Pridėti">+</button>`).join('')}</div>` : ''}<div class="row"><button class="btn gold" data-m="close">Grįžti</button><button class="btn" data-m="rules">Kaip žaisti</button><button class="btn" data-m="test">Patikrinti balsą</button><button class="btn" data-m="mute">${Snd.muted ? 'Įjungti garsą' : 'Išjungti garsą'}</button>${on ? '<button class="btn" data-m="end">Baigti žaidimą</button><button class="btn" data-m="title">Į pradžią</button>' : ''}</div>`);
 }
 function closePanel() { $('#panel').hidden = true; if (Q && $('#cash')) $('#cash').textContent = wt(G.players[Q.who].score); else if ($('#board').classList.contains('on') && !$('#grid').classList.contains('wait')) drawPlayers(); }
 function mute() { Snd.mute(!Snd.muted); document.body.classList.toggle('muted', Snd.muted); }
 async function full() { const d = document, e = d.documentElement; try { if (d.fullscreenElement || d.webkitFullscreenElement) { await (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; } await (e.requestFullscreen || e.webkitRequestFullscreen).call(e); await screen.orientation?.lock?.('landscape'); } catch (x) {} }
 if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen) $('#full').hidden = true;
-let awake; async function keepAwake() { try { if (!awake || awake.released) awake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+let testT, awake; async function keepAwake() { try { if (!awake || awake.released) awake = await navigator.wakeLock.request('screen'); } catch (e) {} }
 
 document.addEventListener('pointerdown', () => Snd.init(), { passive: true });
 document.addEventListener('click', e => {
- Snd.init(); const b = e.target.closest('button'); if (!b) { if (e.target.id === 'panel') closePanel(); else if ($('#panel').hidden) skip(); return; } if (b.disabled) return; const D = b.dataset;
+ Snd.init(); const b = e.target.closest('button'); if (!b) { if (e.target.id === 'panel') closePanel(); else if ($('#panel').hidden) { if (e.target.closest('#title .hostbox,#title .bubble')) line('hello'); else skip(); } return; } if (b.disabled) return; const D = b.dataset;
  if (b.id === 'start') { Snd.tap(); keepAwake(); newGame(); } else if (b.id === 'resume') { keepAwake(); G = store.get('game'); board(); } else if (b.id === 'how') panel(RULES + OK);
- else if (b.id === 'again') title(); else if (b.id === 'menu') menu(); else if (b.id === 'full') full(); else if (b.id === 'snd') mute();
+ else if (b.id === 'dl') { if (b.className === 'ready') line('hello'); else if (b.className === 'failed') Voice.preload(voiceBar); } else if (b.id === 'again') title(); else if (b.id === 'menu') menu(); else if (b.id === 'full') full(); else if (b.id === 'snd') mute();
  else if (b.classList.contains('cell')) { if (!Q) { const q = b.getBoundingClientRect(); Stage.sparks((q.x + q.width / 2) / innerWidth, (q.y + q.height / 2) / innerHeight); open(+D.t, +D.l); } }
  else if (b.classList.contains('ans')) { if (Q?.phase === 'intro') skip(); else choose(+D.i); } else if (b.id === 'final') confirm_(); else if (b.id === 'next') { Stage.clear(); board(Q.t + '-' + Q.l); } else if (D.thief) thief(+D.thief); else if (b.id === 'nobody') { if (Q?.phase === 'steal') nobody(); } else if (D.life) life(+D.life);
  else if (D.adj) { const [i, s] = D.adj.split(',').map(Number); G.players[i].score += s * 50; $('#adj' + i).textContent = wt(G.players[i].score); save(); Snd.coin(); }
- else if (D.m === 'rules') panel(RULES + OK); else if (D.m === 'mute') { mute(); menu(); } else if (D.m) { closePanel(); if (D.m === 'end') finish(); if (D.m === 'title') { $('#card').hidden = true; title(); } }
+ else if (D.m === 'rules') panel(RULES + OK); else if (D.m === 'mute') { mute(); menu(); } else if (D.m === 'test') { if (!$('#vs')) $('.sheet').append(el('<p id="vs"></p>')); Voice.play('h-hello-0', LINES.hello[0]); clearInterval(testT); let n = 0; testT = setInterval(() => { const v = $('#vs'); if (!v || n++ > 40) clearInterval(testT); if (v) v.textContent = Voice.status(); }, 250); } else if (D.m) { closePanel(); if (D.m === 'end') finish(); if (D.m === 'title') { $('#card').hidden = true; title(); } }
 });
 document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape' && !$('#panel').hidden) return closePanel(); if (!Q || !$('#panel').hidden) return; const i = 'abcd'.indexOf(e.key.toLowerCase()); if (i >= 0 && e.key.length === 1) choose(i); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); Snd.init(); } });
 $('#title').addEventListener('input', () => store.set('names', NAMES.map((n, i) => $('#name' + i).value.trim() || n)));
 $$('.hostbox').forEach(h => h.innerHTML = host());
 title();
+// Balso parsiuntimo juosta pradžios ekrane
+function voiceBar({ part, ready, failed }) { const b = $('#dl'); b.className = ready ? 'ready' : failed ? 'failed' : ''; b.firstChild.textContent = ready ? 'Balsas parsiųstas! Bakstelėkite Gintarą' : failed ? 'Balso parsiųsti nepavyko. Bandyti dar kartą' : `Siunčiamas Gintaro balsas: ${Math.floor(part * 100)} %`; b.querySelector('s').style.width = part * 100 + '%'; }
+voiceBar(Voice.progress()); addEventListener('load', () => setTimeout(() => Voice.preload(voiceBar), 300));

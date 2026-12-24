@@ -22,13 +22,16 @@ h1,h2{font-family:Shrikhand,Georgia,serif;font-weight:400;line-height:1;margin:0
 .bubble{background:var(--cream);color:var(--ink);border-radius:calc(1.6*var(--u));padding:calc(1*var(--u)) calc(1.6*var(--u));font-weight:700;font-size:calc(2.1*var(--u));line-height:1.22;position:relative}
 /* pradžia */
 #title{flex-direction:row;align-items:flex-end;gap:calc(1*var(--u))}
-#title .hostbox{width:calc(39*var(--u));flex:none;margin-bottom:calc(-1*var(--u))}
-.intro{flex:1;align-self:center;display:flex;flex-direction:column;gap:calc(1.7*var(--u));padding-top:calc(3*var(--u))}
+#title .hostbox{cursor:pointer;width:calc(39*var(--u));flex:none;margin-bottom:calc(-1*var(--u))}
+.intro{flex:1;align-self:center;display:flex;flex-direction:column;gap:calc(1.3*var(--u));padding-top:calc(2.6*var(--u))}
 h1{font-size:calc(6.1*var(--u));text-align:center;white-space:nowrap}
 .intro .bubble{align-self:center;min-height:calc(7.2*var(--u));display:flex;align-items:center;max-width:calc(50*var(--u))}
 .cast{display:flex;justify-content:center;gap:calc(1*var(--u))}
 .cast>div{width:calc(12.6*var(--u));text-align:center}
 .cast input{width:100%;font:900 max(16px,calc(1.9*var(--u)))/1 Rubik,sans-serif;text-align:center;color:var(--ink);background:var(--cream);border:0;border-radius:calc(.9*var(--u));padding:calc(.8*var(--u)) .2em;margin-top:calc(-.5*var(--u));position:relative}
+#dl{align-self:center;width:calc(44*var(--u));font-weight:700;font-size:max(13px,calc(1.9*var(--u)));background:#06302f;border-radius:calc(1.2*var(--u));padding:calc(.8*var(--u)) calc(1.4*var(--u))}
+#dl span{display:block}#dl i{display:block;height:calc(1.1*var(--u));margin-top:calc(.6*var(--u));border-radius:99px;background:#1a5a56;overflow:hidden}#dl s{display:block;height:100%;width:0;background:var(--am)}
+#dl.ready{background:#1f8a4c;color:#fff}#dl.ready i,#dl.failed i{display:none}#dl.failed{background:#b3202c;color:#fff}
 /* veikėjai */
 .m{display:none}.neutral .m.neutral,.happy .m.happy,.sad .m.sad,.think .m.think{display:block}
 .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.6s infinite}
@@ -126,6 +129,7 @@ body[data-m=good] .host{animation:jump .35s ease-in-out 6 alternate}
 #tools button{width:max(42px,calc(4.6*var(--u)));height:max(42px,calc(4.6*var(--u)));border-radius:calc(1.2*var(--u));background:#06302f;padding:max(10px,calc(1*var(--u)))}
 #tools svg{fill:none;stroke:var(--cream);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 @media(orientation:landscape){#app:has(#quiz.on)~#tools :is(#full,#snd){display:none}#app:has(#quiz.on)~#tools{right:auto;left:calc(1.6*var(--u) + env(safe-area-inset-left,0px))}}
+@media(orientation:landscape){#app:has(#title.on)~#tools{right:auto;left:calc(1.6*var(--u) + env(safe-area-inset-left,0px))}}
 #snd .off,.muted #snd .on{display:none}.muted #snd .off{display:block}
 #panel{position:fixed;inset:0;z-index:40;background:#041a1ae0;display:grid;place-items:center;padding:12px}
 .sheet{background:var(--cream);color:var(--ink);border-radius:18px;padding:max(16px,calc(2.4*var(--u)));width:min(100%,max(560px,calc(76*var(--u))));max-height:100%;overflow:auto;font-size:max(15px,calc(2.1*var(--u)));line-height:1.35}
@@ -135,7 +139,7 @@ body[data-m=good] .host{animation:jump .35s ease-in-out 6 alternate}
 @media(orientation:portrait){
  :root{--u:min(1.72vw,1vh)}
  .turnhint{display:block;text-align:center;font-weight:700;color:var(--am)}
- #title{flex-direction:column-reverse;align-items:center;justify-content:flex-start}.intro{flex:none;width:100%;padding-top:calc(8*var(--u))}#title .hostbox{width:calc(34*var(--u));margin-top:auto}
+ #title{flex-direction:column-reverse;align-items:center;justify-content:flex-start}.intro{flex:none;width:100%;padding-top:calc(8*var(--u))}#title .hostbox{cursor:pointer;width:calc(34*var(--u));margin-top:auto}
  .top{padding:calc(7*var(--u)) 0 0;height:auto}.top .hostbox{height:calc(13*var(--u))}.topic{grid-template-columns:repeat(5,1fr);grid-template-rows:auto 1fr 1fr}.topic h3{grid-column:1/-1}.topic h3 svg{width:calc(3.4*var(--u))}
  .players{flex-wrap:wrap;height:auto}.pl{flex:1 1 40%}
  .upper{flex-wrap:wrap;padding-top:calc(7*var(--u));align-content:center;justify-content:space-around}.tv{order:-1;flex:none;width:100%;height:calc(34*var(--u))}

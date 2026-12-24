@@ -2,15 +2,23 @@
 // marks.js (sukuria tools/record.mjs): MARKS['h-good-0'] = trukmė; MARKS['q-0-0-0'] = [klausimas nuo, iki, atsakymai nuo, A, B, C, D pradžios, iki, faktas nuo, iki]
 const Voice = (() => {
  const cache = new Map(), M = typeof MARKS === 'undefined' ? {} : MARKS; let cur = null, an, buf, open_ = 0, wide = .5, seen = [];
- // įrašai guli penkiuose failuose; jie parsiunčiami iš anksto, po vieną
- const packs = {}, pack = k => packs[k] ??= fetch(`voice/pack-${k}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).catch(e => { delete packs[k]; throw e; });
- (async () => { if (typeof PACK !== 'undefined') for (const k of ['h', 0, 1, 2, 3]) await pack(k).catch(() => {}); })();
- const load = id => { if (!(id in M)) return Promise.resolve(null); if (!cache.has(id)) { cache.set(id, pack(PACK[id][0]).then(b => b.slice(PACK[id][1], PACK[id][2])).then(b => new Promise((ok, no) => Snd.ctx.decodeAudioData(b, ok, no))).catch(() => { cache.delete(id); return null; })); if (cache.size > 90) cache.delete(cache.keys().next().value); } return cache.get(id); };
+ // Įrašai guli penkiuose failuose. Fone jie parsiunčiami visi, o skubi replika, kol failo dar nėra, paimama atskirai (Range).
+ const packs = {}, whole = {}; let err = '';
+ const need = r => { if (!r.ok) throw Error('HTTP ' + r.status); return r; }, url = k => `voice/pack-${k}.mp3`;
+ // parsiuntimo eiga: gauti baitai pagal failą, visas dydis žinomas iš PACK
+ const got = {}, size = {}; let gaveUp = false, tell = () => {}; if (typeof PACK !== 'undefined') for (const [k, , z] of Object.values(PACK)) size[k] = Math.max(size[k] || 0, z);
+ const total = Object.values(size).reduce((a, b) => a + b, 0), progress = () => ({ part: total ? Object.keys(size).reduce((a, k) => a + (whole[k] ? size[k] : Math.min(got[k] || 0, size[k])), 0) / total : 0, ready: Object.keys(size).every(k => whole[k]), failed: gaveUp });
+ async function read(r, k) { if (!r.body?.getReader) return r.arrayBuffer(); const rd = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); got[k] = n += value.length; tell(progress()); } const o = new Uint8Array(n); n = 0; for (const x of a) { o.set(x, n); n += x.length; } if (n < size[k]) throw Error('nepilnas failas'); return o.buffer; }
+ const pack = k => packs[k] ??= fetch(url(k)).then(need).then(r => read(r, k)).then(b => whole[k] = b).catch(e => { delete packs[k]; throw e; });
+ const bytes = async id => { const [k, a, z] = PACK[id]; if (!whole[k]) { const r = need(await fetch(url(k), { headers: { Range: `bytes=${a}-${z - 1}` } })), b = await r.arrayBuffer(); if (r.status === 206) return b; whole[k] = b; } return whole[k].slice(a, z); };
+ async function preload(f) { if (f) tell = f; gaveUp = false; tell(progress()); for (const k of ['h', 0, 1, 2, 3]) for (let n = 0; n < 4 && !whole[k]; n++) { await pack(k).catch(e => { err = `pack-${k}: ${e.message || e}`; return new Promise(r => setTimeout(r, 2500)); }); tell(progress()); } gaveUp = !progress().ready; tell(progress()); }
+ const decode = b => new Promise((ok, no) => Snd.ctx.decodeAudioData(b, ok, e => no(e || Error('decode'))));
+ const load = id => { if (!(id in M)) return Promise.resolve(null); if (!cache.has(id)) { cache.set(id, bytes(id).then(decode).catch(e => { err = `${id}: ${e.message || e}`; cache.delete(id); return null; })); if (cache.size > 60) cache.delete(cache.keys().next().value); } return cache.get(id); };
  function stop() { if (!cur) return; const x = cur; cur = null; clearTimeout(x.t); try { x.src?.stop(); } catch (e) {} x.src?.disconnect(); Snd.duck(false); talking(false); x.done(false); }
  const talking = b => document.querySelectorAll('.host').forEach(h => h.classList.toggle('talk', b));
  // Grąžina pažadą: true, kai pasakė iki galo; false, jei nutraukta
  async function play(id, text, from, to, gap = 0) {
-  stop(); const me = {}, p = new Promise(r => me.done = r); cur = me; me.text = text; const b = Snd.ctx && !Snd.muted ? await Promise.race([load(id), new Promise(r => setTimeout(r, 2500, null))]) : null; if (cur !== me) return p; if (gap) { await new Promise(r => setTimeout(r, gap)); if (cur !== me) return p; }
+  stop(); const me = {}, p = new Promise(r => me.done = r); cur = me; me.text = text; const b = Snd.ctx && !Snd.muted ? await Promise.race([load(id), new Promise(r => setTimeout(r, /^q|hello/.test(id) ? 7000 : 3000, null))]) : null; if (cur !== me) return p; if (gap) { await new Promise(r => setTimeout(r, gap)); if (cur !== me) return p; }
   let d; me.t0 = performance.now(); talking(true);
   if (b) { const c = Snd.ctx; if (!an) { an = c.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .35; buf = new Uint8Array(an.frequencyBinCount); const g = c.createGain(); g.gain.value = 1.5; an.connect(g).connect(Snd.out); }
    const s = me.src = c.createBufferSource(); s.buffer = b; s.connect(an); from = from || 0; d = (to || b.duration) - from; s.start(0, from, d); Snd.duck(true); }
@@ -27,5 +35,5 @@ const Voice = (() => {
   for (const s of document.querySelectorAll('.screen.on .host')) { s.querySelectorAll('.lips').forEach(e => e.setAttribute('d', d)); s.querySelector('.tongue').setAttribute('cy', 184 + H * .9); s.style.setProperty('--o', open_.toFixed(2)); }
  }
  requestAnimationFrame(frame);
- return { play, stop, load, marks: id => M[id], has: id => id in M, get busy() { return !!cur; } };
+ return { play, stop, load, preload, progress, status: () => `Garsas: ${Snd.ctx?.state || 'neįjungtas'}${Snd.muted ? ', nutildytas' : ''}. Balsas: ${Object.keys(whole).length} iš 5 dalių.${err ? ' Klaida: ' + err : ''}`, marks: id => M[id], has: id => id in M, get busy() { return !!cur; } };
 })();
