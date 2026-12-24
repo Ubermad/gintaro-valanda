@@ -2,19 +2,16 @@
 // marks.js (sukuria tools/record.mjs): MARKS['h-good-0'] = trukmė; MARKS['q-0-0-0'] = [klausimas nuo, iki, atsakymai nuo, A, B, C, D pradžios, iki, faktas nuo, iki]
 const Voice = (() => {
  const cache = new Map(), M = typeof MARKS === 'undefined' ? {} : MARKS; let cur = null, an, buf, open_ = 0, wide = .5, seen = [];
- // Įrašai guli penkiuose failuose. Fone jie parsiunčiami visi, o skubi replika, kol failo dar nėra, paimama atskirai (Range).
+ // Įrašai guli penkiuose failuose. Jie parsiunčiami iš anksto, o jei replikos prireikia anksčiau, jos failas parsiunčiamas pirmiau.
  const packs = {}, whole = {}; let err = '';
  const need = r => { if (!r.ok) throw Error('HTTP ' + r.status); return r; }, url = k => `voice/pack-${k}.mp3`;
  // parsiuntimo eiga: gauti baitai pagal failą, visas dydis žinomas iš PACK
  const got = {}, size = {}; let gaveUp = false, tell = () => {}; if (typeof PACK !== 'undefined') for (const [k, , z] of Object.values(PACK)) size[k] = Math.max(size[k] || 0, z);
  const total = Object.values(size).reduce((a, b) => a + b, 0), progress = () => ({ part: total ? Object.keys(size).reduce((a, k) => a + (whole[k] ? size[k] : Math.min(got[k] || 0, size[k])), 0) / total : 0, ready: Object.keys(size).every(k => whole[k]), failed: gaveUp });
- async function read(r, k) { if (!r.body?.getReader) return r.arrayBuffer(); const rd = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); got[k] = n += value.length; tell(progress()); } const o = new Uint8Array(n); n = 0; for (const x of a) { o.set(x, n); n += x.length; } if (n < size[k]) throw Error('nepilnas failas'); return o.buffer; }
+ async function read(r, k) { if (!r.body?.getReader) { const b = await r.arrayBuffer(); if (b.byteLength < size[k]) throw Error('nepilnas failas'); return b; } const rd = r.body.getReader(), a = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); got[k] = n += value.length; tell(progress()); } const o = new Uint8Array(n); n = 0; for (const x of a) { o.set(x, n); n += x.length; } if (n < size[k]) throw Error('nepilnas failas'); return o.buffer; }
  const pack = k => packs[k] ??= fetch(url(k)).then(need).then(r => read(r, k)).then(b => whole[k] = b).catch(e => { delete packs[k]; throw e; });
  // Failo pradžioje gali būti pridėta kilmės žyma (C2PA), todėl vietos skaičiuojamos nuo failo galo: pradžia = failo dydis − įrašų dydis. Pirmo įrašo antraštėje yra pati žyma, todėl jis imamas nuo nulio
- const base = {}, range = (k, a, z) => fetch(url(k), { headers: { Range: `bytes=${a}-${z - 1}` } }).then(need);
- const bytes = async id => { const [k, a, z] = PACK[id];
-  if (!whole[k]) { const r = await (base[k] ??= range(k, 0, 1).then(async r => r.status === 206 ? +r.headers.get('content-range').split('/')[1] - size[k] : (whole[k] = await r.arrayBuffer(), 0)).catch(e => { delete base[k]; throw e; })); if (!whole[k] && r >= 0) { const x = await range(k, a && r + a, r + z); if (x.status === 206) return x.arrayBuffer(); whole[k] = await x.arrayBuffer(); } if (!whole[k]) await pack(k); }
-  const o = whole[k].byteLength - size[k]; return whole[k].slice(a && o + a, o + z); };
+ const bytes = async id => { const [k, a, z] = PACK[id], b = whole[k] || await pack(k), o = b.byteLength - size[k]; return b.slice(a && o + a, o + z); };
  async function preload(f) { if (f) tell = f; gaveUp = false; tell(progress()); for (const k of ['h', 0, 1, 2, 3]) for (let n = 0; n < 4 && !whole[k]; n++) { await pack(k).catch(e => { err = `pack-${k}: ${e.message || e}`; return new Promise(r => setTimeout(r, 2500)); }); tell(progress()); } gaveUp = !progress().ready; tell(progress()); }
  const decode = b => new Promise((ok, no) => { const h = new Uint8Array(b, 0, 3); if (h[0] !== 73 || h[1] !== 68 || h[2] !== 51) return no(Error('ne ta vieta')); Snd.ctx.decodeAudioData(b, ok, e => no(e || Error('decode'))); });
  const load = id => { if (!(id in M)) return Promise.resolve(null); if (!cache.has(id)) { cache.set(id, bytes(id).then(decode).catch(e => { err = `${id}: ${e.message || e}`; cache.delete(id); return null; })); if (cache.size > 60) cache.delete(cache.keys().next().value); } return cache.get(id); };
@@ -22,7 +19,7 @@ const Voice = (() => {
  const talking = b => document.querySelectorAll('.host').forEach(h => h.classList.toggle('talk', b));
  // Grąžina pažadą: true, kai pasakė iki galo; false, jei nutraukta
  async function play(id, text, from, to, gap = 0) {
-  stop(); const me = {}, p = new Promise(r => me.done = r); cur = me; me.text = text; const b = Snd.ctx && !Snd.muted ? await Promise.race([load(id), new Promise(r => setTimeout(r, /^q|hello/.test(id) ? 7000 : 3000, null))]) : null; if (cur !== me) return p; if (gap) { await new Promise(r => setTimeout(r, gap)); if (cur !== me) return p; }
+  stop(); const me = {}, p = new Promise(r => me.done = r); cur = me; me.text = text; const b = Snd.ctx && !Snd.muted ? await Promise.race([load(id), new Promise(r => setTimeout(r, /^q|hello/.test(id) ? 15000 : 3000, null))]) : null; if (cur !== me) return p; if (gap) { await new Promise(r => setTimeout(r, gap)); if (cur !== me) return p; }
   let d; me.t0 = performance.now(); talking(true);
   if (b) { const c = Snd.ctx; if (!an) { an = c.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = .35; buf = new Uint8Array(an.frequencyBinCount); const g = c.createGain(); g.gain.value = 1.5; an.connect(g).connect(Snd.out); }
    const s = me.src = c.createBufferSource(); s.buffer = b; s.connect(an); from = from || 0; d = (to || b.duration) - from; s.start(0, from, d); Snd.duck(true); }
